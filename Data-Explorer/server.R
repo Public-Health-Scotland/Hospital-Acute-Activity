@@ -1,4 +1,4 @@
-############################################################
+############################################################.
 ## Code name - server.R
 ## Data Release - Quarterly Data Explorer
 ## Latest Update: James Fixter, December 2022
@@ -14,7 +14,7 @@
 ## This is because filter struggles with the '$' operator
 ## Where possible, filter is still preferred
 ##
-############################################################
+############################################################.
 ### Server ----
 function(input, output, session) {
 
@@ -22,7 +22,7 @@ function(input, output, session) {
 res_auth <- secure_server(
     check_credentials = check_credentials(credentials))
 
-############################################################
+############################################################.
 ### Tab 1: Introduction ----
 
 # Add hyperlinks to each tab to the corresponding text on the introduction
@@ -57,7 +57,7 @@ observeEvent(input$tabpanel_table, {
                     "Panels",
                     selected = "Table")})
 
-############################################################
+############################################################.
 ### Tab 2: Time trend for multiple location ----
 
 # Reactive dropdowns for this tab
@@ -244,7 +244,7 @@ output$download_trend <- downloadHandler(
                               "Total length of stay", "Mean length of stay"),
                 sep = ",")})
 
-############################################################
+############################################################.
 ### Tab 3: Time trend for multiple activity----
 
 # Reactive dropdowns for this tab
@@ -444,7 +444,7 @@ output$download_trend_2 <- downloadHandler(
                               "Total length of stay", "Mean length of stay"),
                 sep = ",")})
 
-############################################################
+############################################################.
 ### Tab 4: Population pyramid ----
 
 # Reactive dropdowns for this tab
@@ -466,15 +466,48 @@ output$locname_ui_pyramid <- renderUI({
               selectize = TRUE,
               selected = "Scotland")})
 
+# Reactive for selecting latest quarter
+latest_quarter_pyramid <- reactive({
+  
+  req(input$measure_pyramid)
+  
+  if (input$measure_pyramid %in% ipdc_measures) {
+    latest_inpat_quarter
+  } else {
+    latest_quarter
+  }
+  
+})
+
+# Reactive for available quarters
+qtr_selection_pyramid <- reactive({
+  
+  req(input$measure_pyramid)
+  
+  df <- data_pyramid
+  
+  if (input$measure_pyramid %in% ipdc_measures) {
+    df <- df %>%
+      filter(file == "Inpatients/day cases")
+  }
+  
+  df %>%
+    arrange(dmy(quarter_date)) %>%
+    distinct(quarter_name) %>%
+    pull(quarter_name)
+})
+
 output$quarter_ui_pyramid <- renderUI({
-  selectInput("quarter_pyramid",
-              label = "Select the time period",
-              choices = data_pyramid %>%
-                  arrange(dmy(quarter_date)) %>%
-                  distinct(quarter_name) %>%
-                  pull(quarter_name),
-              selected = latest_quarter,
-              width = "95%")})
+  selectInput(
+    "quarter_pyramid",
+    label = "Select the time period",
+    choices = qtr_selection_pyramid(),
+    selected = latest_quarter_pyramid(),
+    width = "95%"
+  )
+  
+})
+
 
 output$measure_ui_pyramid <- renderUI({
   selectInput("measure_pyramid",
@@ -484,6 +517,7 @@ output$measure_ui_pyramid <- renderUI({
               selected = "All inpatients and day cases")})
 
 # Reactive datasets
+
 data_pyramid_plot <- reactive({data_pyramid %>%
     subset(loc_name %in% input$locname_pyramid &
              measure %in% input$measure_pyramid &
@@ -603,7 +637,7 @@ output$download_pyramid <- downloadHandler(
     write_csv(data_pyramid_plot(),
               file)})
 
-############################################################
+############################################################.
 ### Tab 5: Deprivation (SIMD) ----
 
 # Reactive dropdowns for this tab
@@ -625,15 +659,47 @@ output$locname_ui_simd <- renderUI({
               selectize = TRUE,
               selected = "Scotland")})
 
+# Reactive for selecting latest quarter
+latest_quarter_simd <- reactive({
+  
+  req(input$measure_simd)
+  
+  if (input$measure_simd %in% ipdc_measures) {
+    latest_inpat_quarter
+  } else {
+    latest_quarter
+  }
+  
+})
+
+# Reactive for available quarters
+qtr_selection_simd <- reactive({
+  
+  req(input$measure_simd)
+  
+  df <- data_simd
+  
+  if (input$measure_simd %in% ipdc_measures) {
+    df <- df %>%
+      filter(file == "Inpatients/day cases")
+  }
+  
+  df %>%
+    arrange(dmy(quarter_date)) %>%
+    distinct(quarter_name) %>%
+    pull(quarter_name)
+})
+
 output$quarter_simd <- renderUI({
-    selectInput("quarter_simd",
-            label = "Select the time period",
-            choices = data_simd %>%
-                arrange(dmy(quarter_date)) %>%
-                distinct(quarter_name) %>%
-                pull(quarter_name),
-            selected = latest_quarter,
-            width = "95%")})
+  selectInput(
+    "quarter_simd",
+    label = "Select the time period",
+    choices = qtr_selection_simd(),
+    selected = latest_quarter_simd(),
+    width = "95%"
+  )
+  
+})
 
 output$measure_simd <- renderUI({
     selectInput("measure_simd",
@@ -740,42 +806,56 @@ output$download_simd <- downloadHandler(
               file)})
 
 
-############################################################
+############################################################.
 ### Tab 6: Cross-boundary ----
 
 # Reactive dropdowns for this tab
 # They will provide a list of health boards and time periods
 output$datatype_flow <- renderUI({
-    selectInput("datatype_flow",
-                label = "Select the hospital service",
-                choices = data_type)})
+  selectInput("datatype_flow",
+              label = "Select the hospital service",
+              choices = data_type)})
 
 output$hb_flow <- renderUI({
-    selectInput("hb_flow",
-            label = "Select the board of interest",
-            choices = data_cbf %>%
+  selectInput("hb_flow",
+              label = "Select the board of interest",
+              choices = data_cbf %>%
                 arrange(hbres_name) %>%
                 distinct(hbres_name) %>%
                 pull(hbres_name))})
 
 output$quarter_flow <- renderUI({
-selectInput("quarter_flow",
-            label = "Select the time period",
-            choices = data_cbf %>%
+  selectInput("quarter_flow",
+              label = "Select the time period",
+              choices = data_cbf %>%
                 arrange(dmy(quarter_date)) %>%
                 distinct(quarter_name) %>%
                 pull(quarter_name),
-            selected = latest_quarter)})
+              selected = latest_quarter)})
+
+# Reactive latest quarter
+latest_quarter_cbf <- reactive({
+  req(input$datatype_flow)
+  if(input$datatype_flow == "Outpatients") { 
+    latest_quarter
+  }
+  else {
+    latest_inpat_quarter
+  }
+})
 
 # Reactive data
 # Creating dynamic selection of dataset.
 data_flow <- reactive({
   req(input$datatype_flow)
+  req(input$quarter_flow)
   data_cbf %>%
     subset(file == input$datatype_flow)})
 
 # For all HB
 flow_all <- reactive({
+  req(input$quarter_flow)
+  
   if(input$checkbox_flow == FALSE) {
     data_flow() %>%
       subset(quarter_name == input$quarter_flow &
@@ -857,6 +937,7 @@ output$crossb_treattext <- renderText({
 
 # This one has all the health boards at the same time
 output$sankey_all <- renderGvis({
+  req(input$quarter_flow)
   # Note - if this line of code is changed to chart
   # you will get the html code
   options(gvis.plot.tag = NULL)
@@ -872,6 +953,7 @@ output$sankey_all <- renderGvis({
 
 # This one has only the selected health board of residence
 output$sankey_res <- renderGvis({
+  req(input$quarter_flow)
     gvisSankey(flow_res()[, c('hbres_name',
                               'hb_treat_space',
                               'count',
@@ -887,6 +969,7 @@ output$sankey_res <- renderGvis({
 
 # This one has only the selected health board of treatment
 output$sankey_treat <- renderGvis({
+  req(input$quarter_flow)
     gvisSankey(flow_treat()[, c('hbres_name',
                                 'hb_treat_space',
                                 'count',
@@ -902,6 +985,8 @@ output$sankey_treat <- renderGvis({
 # Table
 # Selecting the Table data
 table_cbfdata <- reactive({
+  req(input$datatype_flow)
+  req(input$quarter_flow)
   # This if statement selects what data to show depending on
   # the checkbox status
   if(input$checkbox_flow == FALSE){
@@ -943,7 +1028,7 @@ output$download_flow <- downloadHandler(
     write_csv(table_cbfdata(),
               file)})
 
-############################################################
+############################################################.
 ### Tab 7: Table----
 
 # Switch function is used to select correct dataset based on
@@ -1216,6 +1301,6 @@ output$download_table <-
                               file)})
 }
 
-############################################################
+############################################################.
 
 ### END OF SCRIPT ###
