@@ -826,23 +826,36 @@ output$hb_flow <- renderUI({
 
 output$quarter_flow <- renderUI({
   selectInput("quarter_flow",
-              label = paste0("Select the time period"),
+              label = "Select the time period",
               choices = data_cbf %>%
                 arrange(dmy(quarter_date)) %>%
                 distinct(quarter_name) %>%
                 pull(quarter_name),
               selected = latest_quarter)})
 
+# Reactive latest quarter
+latest_quarter_cbf <- reactive({
+  req(input$datatype_flow)
+  if(input$datatype_flow == "Outpatients") { 
+    latest_quarter
+  }
+  else {
+    latest_inpat_quarter
+  }
+})
 
 # Reactive data
 # Creating dynamic selection of dataset.
 data_flow <- reactive({
   req(input$datatype_flow)
+  req(input$quarter_flow)
   data_cbf %>%
     subset(file == input$datatype_flow)})
 
 # For all HB
 flow_all <- reactive({
+  req(input$quarter_flow)
+  
   if(input$checkbox_flow == FALSE) {
     data_flow() %>%
       subset(quarter_name == input$quarter_flow &
@@ -924,6 +937,7 @@ output$crossb_treattext <- renderText({
 
 # This one has all the health boards at the same time
 output$sankey_all <- renderGvis({
+  req(input$quarter_flow)
   # Note - if this line of code is changed to chart
   # you will get the html code
   options(gvis.plot.tag = NULL)
@@ -939,6 +953,7 @@ output$sankey_all <- renderGvis({
 
 # This one has only the selected health board of residence
 output$sankey_res <- renderGvis({
+  req(input$quarter_flow)
     gvisSankey(flow_res()[, c('hbres_name',
                               'hb_treat_space',
                               'count',
@@ -954,6 +969,7 @@ output$sankey_res <- renderGvis({
 
 # This one has only the selected health board of treatment
 output$sankey_treat <- renderGvis({
+  req(input$quarter_flow)
     gvisSankey(flow_treat()[, c('hbres_name',
                                 'hb_treat_space',
                                 'count',
@@ -969,6 +985,8 @@ output$sankey_treat <- renderGvis({
 # Table
 # Selecting the Table data
 table_cbfdata <- reactive({
+  req(input$datatype_flow)
+  req(input$quarter_flow)
   # This if statement selects what data to show depending on
   # the checkbox status
   if(input$checkbox_flow == FALSE){
