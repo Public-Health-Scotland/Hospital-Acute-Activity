@@ -831,30 +831,31 @@ output$quarter_flow <- renderUI({
                 arrange(dmy(quarter_date)) %>%
                 distinct(quarter_name) %>%
                 pull(quarter_name),
-              selected = latest_quarter)})
+              selected = latest_quarter
+              )})
 
-# Reactive latest quarter
-latest_quarter_cbf <- reactive({
-  req(input$datatype_flow)
-  if(input$datatype_flow == "Outpatients") { 
-    latest_quarter
-  }
-  else {
-    latest_inpat_quarter
-  }
-})
 
 # Reactive data
 # Creating dynamic selection of dataset.
 data_flow <- reactive({
+  
   req(input$datatype_flow)
+  
   req(input$quarter_flow)
+  
   data_cbf %>%
-    subset(file == input$datatype_flow)})
+    subset(file == input$datatype_flow)
+  
+  })
 
 # For all HB
 flow_all <- reactive({
-  req(input$quarter_flow)
+  
+  req(
+    input$quarter_flow,
+    input$hb_flow,
+    !is.null(input$checkbox_flow)
+  )
   
   if(input$checkbox_flow == FALSE) {
     data_flow() %>%
@@ -870,6 +871,13 @@ flow_all <- reactive({
 
 # For only selected HB of residence
 flow_res <- reactive({
+  
+  req(
+    input$quarter_flow,
+    input$hb_flow,
+    !is.null(input$checkbox_flow)
+  )
+  
   if(input$checkbox_flow == FALSE) {
     data_flow() %>%
       subset(quarter_name == input$quarter_flow &
@@ -884,12 +892,20 @@ flow_res <- reactive({
 
 # For only selected HB of treatment
 flow_treat <- reactive({
+  
+  req(
+    input$quarter_flow,
+    input$hb_flow,
+    !is.null(input$checkbox_flow)
+  )
+  
   if(input$checkbox_flow == FALSE) {
+    
     data_flow() %>%
       subset(quarter_name == input$quarter_flow &
                hbtreat_name == input$hb_flow &
-               boundary_ind == 1)} 
-  else {
+               boundary_ind == 1)
+    } else {
     data_flow() %>%
       subset(quarter_name == input$quarter_flow &
                hbtreat_name == input$hb_flow)
@@ -898,25 +914,36 @@ flow_treat <- reactive({
 
 # Text
 output$crossb_restext <- renderText({
+  
+  req(input$quarter_flow)
+  
   flow_textres <- data_flow() %>%
     subset(quarter_name == input$quarter_flow &
              hbres_name == input$hb_flow)
-  
+
   # Percentage of people treated in their own health board
   value_res <- flow_textres %>%
     summarise(
       round(count[boundary_ind == 0]
             / sum(count) * 100, 1)) %>%
     pull()
-  paste0("<b>",
-         value_res,
-         "</b>",
-         "% of the patients from ",
-         input$hb_flow,
-         " were treated in their own health board area.")
+  
+  if(nrow(flow_textres) != 0){
+    
+    paste0("<b>",
+           value_res,
+           "</b>",
+           "% of the patients from ",
+           input$hb_flow,
+           " were treated in their own health board area.")
+    
+  }
 })
 
 output$crossb_treattext <- renderText({
+  
+  req(input$quarter_flow)
+  
   flow_texttreat <- data_flow() %>%
     subset(quarter_name == input$quarter_flow &
              hbtreat_name == input$hb_flow)
@@ -925,36 +952,108 @@ output$crossb_treattext <- renderText({
     summarise(round(sum(count[boundary_ind == 1])
                     / sum(count) * 100, 1)) %>%
     pull()
+  
+  if(nrow(flow_texttreat) != 0){
+  
   paste0("<b>",
          value_treat,
          "</b>",
          "% of the patients treated in ",
          input$hb_flow,
          " live in other health board areas.")
+    
+  }
+  
 })
 
 # Visualizations
 
-# This one has all the health boards at the same time
+# This one has all the health boards at the same time - create sankey container
+output$sankey_all_ui <- renderUI({
+
+  qtr <- input$quarter_flow
+
+  data <- input$datatype_flow
+  
+  df <- flow_all()
+  
+  # select latest quarter val
+  if(data == "Inpatients/day cases"){
+    
+    qtr_avail <- latest_inpat_quarter
+    
+  }else if(data == "Outpatients"){
+    
+    qtr_avail <- latest_quarter
+    
+  }
+
+  if (nrow(df) == 0) {
+
+    div(p(style = "color: red; font-weight: bold;text-align: center;", paste0(data, " not available for ", qtr, ".")),
+        p(style = "color: red; font-weight: bold;text-align: center;", paste0("Please select the latest quarter available: ", qtr_avail,".")))
+
+  } else {
+
+    htmlOutput("sankey_all")
+
+  }
+
+})
+
+
+# Render the Sankey diagram
 output$sankey_all <- renderGvis({
-  req(input$quarter_flow)
-  # Note - if this line of code is changed to chart
-  # you will get the html code
-  options(gvis.plot.tag = NULL)
-  gvisSankey(flow_all()[, c('hbres_name',
-                            'hb_treat_space',
-                            'count',
-                            'count.tooltip')],
-             options = list(width = "automatic",
-                            sankey = opts,
-                            tooltip = "{isHtml: 'true'}")
-             )
-  })
+  
+  df <- flow_all()
+  
+  req(nrow(df) > 0)
+  
+  gvisSankey(
+    df[, c(
+      "hbres_name",
+      "hb_treat_space",
+      "count",
+      "count.tooltip"
+    )],
+    options = list(
+      width = "automatic",
+      gvis.plot.tag = NULL,
+      sankey = opts,
+      tooltip = "{isHtml: 'true'}"
+    )
+  )
+  
+})
 
 # This one has only the selected health board of residence
+output$sankey_res_ui <- renderUI({
+
+  df <- flow_res()
+
+  qtr <- input$quarter_flow
+
+  data <- input$datatype_flow
+
+  if (nrow(df) == 0) {
+    
+    # nothing shown
+    
+  } else {
+
+    htmlOutput("sankey_res")
+
+  }
+
+})
+
 output$sankey_res <- renderGvis({
-  req(input$quarter_flow)
-    gvisSankey(flow_res()[, c('hbres_name',
+
+  df <- flow_res()
+
+  req(nrow(df) > 0)
+
+    gvisSankey(df[, c('hbres_name',
                               'hb_treat_space',
                               'count',
                               'count.tooltip')],
@@ -968,9 +1067,30 @@ output$sankey_res <- renderGvis({
 
 
 # This one has only the selected health board of treatment
+output$sankey_treat_ui <- renderUI({
+
+  df <- flow_treat()
+
+  if (nrow(df) == 0) {
+    
+    # nothing shown
+
+  } else {
+
+    htmlOutput("sankey_treat")
+
+  }
+
+})
+
+
 output$sankey_treat <- renderGvis({
-  req(input$quarter_flow)
-    gvisSankey(flow_treat()[, c('hbres_name',
+
+  df <- flow_treat()
+
+  req(nrow(df) > 0)
+
+    gvisSankey(df[, c('hbres_name',
                                 'hb_treat_space',
                                 'count',
                                 'count.tooltip')],

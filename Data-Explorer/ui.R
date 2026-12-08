@@ -411,7 +411,7 @@ ui_code <- tagList( #needed for shinyjs
            in. To view the data in a table, use the ‘Show/hide table’
            button. To download your data selection as a .csv file, use the
            ‘Download data’ button."),
-             p(style = "color: red; font-weight: bold;", "Inpatient/day cases data not available for Apr-Jun 2026."),
+             # p(style = "color: red; font-weight: bold;", "Inpatient/day cases data not available for Apr-Jun 2026."),
              wellPanel(
                column(4, uiOutput("datatype_flow")),
                column(4, uiOutput("hb_flow"),
@@ -422,8 +422,9 @@ ui_code <- tagList( #needed for shinyjs
                              label = "Include flows within same board?",
                              value = FALSE)),
              mainPanel(width = 12,
-                       htmlOutput("sankey_all",
-                                  width = "96%"),
+                       # htmlOutput("sankey_all",
+                       #            width = "96%"),
+                       uiOutput("sankey_all_ui", width = "96%"),
                        br(),
                        fluidRow(
                          column(6,
@@ -432,9 +433,9 @@ ui_code <- tagList( #needed for shinyjs
                                 htmlOutput("crossb_treattext"))
                        ),
                        fluidRow(
-                         column(6, htmlOutput("sankey_res",
+                         column(6, uiOutput("sankey_res_ui",
                                               width = "48%")),
-                         column(6, htmlOutput("sankey_treat",
+                         column(6, uiOutput("sankey_treat_ui",
                                               width = "48%"))
                        ),
                        div(style = "width:95%; height:5%",
